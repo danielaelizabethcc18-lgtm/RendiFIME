@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RendiIA 2.0</title>
+
+<style>
+body{
+margin:0;
+font-family:Segoe UI;
+background:linear-gradient(135deg,#4e73df,#1cc88a);
+color:white;
+}
+
+header{
+background:white;
+color:#4e73df;
+padding:15px;
+text-align:center;
+font-weight:bold;
+font-size:20px;
+}
+
+.container{ padding:15px; }
+
+.card{
+background:white;
+color:black;
+padding:15px;
+border-radius:15px;
+margin-bottom:15px;
+box-shadow:0 4px 10px rgba(0,0,0,0.2);
+}
+
+button{
+padding:8px;
+border:none;
+border-radius:8px;
+margin:5px 0;
+background:#4e73df;
+color:white;
+cursor:pointer;
+}
+
+.delete{ background:#e74a3b; }
+
+input, select{
+width:100%;
+padding:8px;
+margin:5px 0;
+border-radius:8px;
+border:1px solid #ccc;
+}
+
+.hidden{ display:none; }
+
+.progress{
+height:20px;
+background:#eee;
+border-radius:10px;
+overflow:hidden;
+margin-top:10px;
+}
+
+.progress-bar{
+height:100%;
+background:#1cc88a;
+width:0%;
+}
+</style>
+</head>
+<body>
+
+<header>📚 RendiFIME 2.0</header>
+
+<div class="container" id="inicio">
+<div class="card">
+<input id="materiaInput" placeholder="Nueva materia">
+<button onclick="agregarMateria()">Agregar</button>
+</div>
+<div id="listaMaterias"></div>
+</div>
+
+<div class="container hidden" id="menuMateria">
+<button onclick="volver()">⬅ Volver</button>
+<h2 id="tituloMateria"></h2>
+<button onclick="abrir('tareas')">📌 Tareas</button>
+<button onclick="abrir('examenes')">📝 Exámenes</button>
+<button onclick="abrir('flashcards')">🎴 Flashcards</button>
+<button onclick="abrir('progreso')">📊 Progreso</button>
+</div>
+
+<div class="container hidden" id="seccion"></div>
+
+<script>
+
+let materias = JSON.parse(localStorage.getItem("materias")) || [];
+let actual = null;
+
+function guardar(){
+localStorage.setItem("materias", JSON.stringify(materias));
+}
+
+function agregarMateria(){
+let nombre = document.getElementById("materiaInput").value;
+if(!nombre) return;
+
+materias.push({
+nombre,
+tareas:[],
+examenes:[],
+flashcards:[]
+});
+
+guardar();
+mostrarMaterias();
+document.getElementById("materiaInput").value="";
+}
+
+function mostrarMaterias(){
+let div=document.getElementById("listaMaterias");
+div.innerHTML="";
+
+materias.forEach((m,i)=>{
+let promedio = calcularPromedio(i);
+div.innerHTML+=`
+<div class="card">
+<b onclick="abrirMateria(${i})">${m.nombre}</b>
+<p>Promedio: ${promedio.toFixed(2)}</p>
+<button class="delete" onclick="eliminarMateria(${i})">Eliminar</button>
+</div>`;
+});
+}
+
+function eliminarMateria(i){
+materias.splice(i,1);
+guardar();
+mostrarMaterias();
+}
+
+function abrirMateria(i){
+actual=i;
+document.getElementById("inicio").classList.add("hidden");
+document.getElementById("menuMateria").classList.remove("hidden");
+document.getElementById("tituloMateria").innerText=materias[i].nombre;
+}
+
+function volver(){
+document.getElementById("inicio").classList.remove("hidden");
+document.getElementById("menuMateria").classList.add("hidden");
+document.getElementById("seccion").classList.add("hidden");
+mostrarMaterias();
+}
+
+function abrir(tipo){
+document.getElementById("seccion").classList.remove("hidden");
+if(tipo==="tareas")mostrarTareas();
+if(tipo==="examenes")mostrarExamenes();
+if(tipo==="flashcards")mostrarFlashcards();
+if(tipo==="progreso")mostrarProgreso();
+}
+
+function mostrarTareas(){
+let html=`<div class="card">
+<h3>📌 Tareas</h3>
+<input id="tareaNombre" placeholder="Nombre">
+<input type="date" id="tareaFecha">
+<select id="tareaPrioridad">
+<option>Alta</option>
+<option>Media</option>
+<option>Baja</option>
+</select>
+<button onclick="agregarTarea()">Agregar</button>`;
+
+materias[actual].tareas.forEach((t,i)=>{
+html+=`
+<p>
+<b>${t.nombre}</b><br>
+Fecha: ${t.fecha} | Prioridad: ${t.prioridad}<br>
+Estado: ${t.completada?"✅ Completada":"⏳ Pendiente"}
+<br>
+<button onclick="toggleTarea(${i})">Cambiar estado</button>
+<button class="delete" onclick="eliminarTarea(${i})">Eliminar</button>
+</p>`;
+});
+
+html+=`</div>`;
+document.getElementById("seccion").innerHTML=html;
+}
+
+function agregarTarea(){
+materias[actual].tareas.push({
+nombre:document.getElementById("tareaNombre").value,
+fecha:document.getElementById("tareaFecha").value,
+prioridad:document.getElementById("tareaPrioridad").value,
+completada:false
+});
+guardar();
+mostrarTareas();
+}
+
+function toggleTarea(i){
+materias[actual].tareas[i].completada=!materias[actual].tareas[i].completada;
+guardar();
+mostrarTareas();
+}
+
+function eliminarTarea(i){
+materias[actual].tareas.splice(i,1);
+guardar();
+mostrarTareas();
+}
+
+function mostrarExamenes(){
+let html=`<div class="card">
+<h3>📝 Exámenes</h3>
+<input id="exNombre" placeholder="Nombre examen">
+<input type="date" id="exFecha">
+<input type="number" id="exNota" placeholder="Calificación">
+<button onclick="agregarExamen()">Agregar</button>`;
+
+materias[actual].examenes.forEach((e,i)=>{
+html+=`
+<p>
+<b>${e.nombre}</b><br>
+Fecha: ${e.fecha} | Nota: ${e.nota}
+<br>
+<button class="delete" onclick="eliminarExamen(${i})">Eliminar</button>
+</p>`;
+});
+
+html+=`<h4>Promedio: ${calcularPromedio(actual).toFixed(2)}</h4></div>`;
+document.getElementById("seccion").innerHTML=html;
+}
+
+function agregarExamen(){
+materias[actual].examenes.push({
+nombre:document.getElementById("exNombre").value,
+fecha:document.getElementById("exFecha").value,
+nota:parseFloat(document.getElementById("exNota").value)
+});
+guardar();
+mostrarExamenes();
+}
+
+function eliminarExamen(i){
+materias[actual].examenes.splice(i,1);
+guardar();
+mostrarExamenes();
+}
+
+function calcularPromedio(i){
+let ex=materias[i].examenes;
+if(ex.length===0)return 0;
+let suma=0;
+ex.forEach(e=>suma+=e.nota);
+return suma/ex.length;
+}
+
+function mostrarFlashcards(){
+let html=`<div class="card">
+<h3>🎴 Flashcards</h3>
+<input id="pregunta" placeholder="Pregunta">
+<input id="respuesta" placeholder="Respuesta">
+<button onclick="agregarFlash()">Agregar</button>`;
+
+materias[actual].flashcards.forEach((f,i)=>{
+html+=`
+<p>
+<b>${f.p}</b><br>
+${f.r}
+<br>
+<button class="delete" onclick="eliminarFlash(${i})">Eliminar</button>
+</p>`;
+});
+
+html+=`</div>`;
+document.getElementById("seccion").innerHTML=html;
+}
+
+function agregarFlash(){
+materias[actual].flashcards.push({
+p:document.getElementById("pregunta").value,
+r:document.getElementById("respuesta").value
+});
+guardar();
+mostrarFlashcards();
+}
+
+function eliminarFlash(i){
+materias[actual].flashcards.splice(i,1);
+guardar();
+mostrarFlashcards();
+}
+
+function mostrarProgreso(){
+let promedio=calcularPromedio(actual);
+let porcentaje=promedio*10;
+
+let html=`<div class="card">
+<h3>📊 Progreso</h3>
+<p>Promedio actual: ${promedio.toFixed(2)}</p>
+<div class="progress">
+<div class="progress-bar" style="width:${porcentaje}%"></div>
+</div>
+</div>`;
+
+document.getElementById("seccion").innerHTML=html;
+}
+
+mostrarMaterias();
+
+</script>
+</body>
+</html>
